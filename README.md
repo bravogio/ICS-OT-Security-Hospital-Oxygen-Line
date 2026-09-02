@@ -2,8 +2,6 @@
 
 Phase one: build a self-contained ICS/OT lab. Medical oxygen supply line control. (More on this later.)
 
-Phase one: build a self-contained ICS/OT lab. Medical oxygen supply line control. (More on this later.)
-
 ## Phase 1 — Process design + Programmable Logic Control logic
 
 - OpenPLC Editor: where you build your Ladder Logic
