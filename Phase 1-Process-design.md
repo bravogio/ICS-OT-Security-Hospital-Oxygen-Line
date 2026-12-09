@@ -1,52 +1,76 @@
-Day 1:
-Ubuntu Server VM (20.04 or 22.04 LTS Server)
-Ip address : 10.0.2.15
-Web dashboard http://10.0.2.15:8080
-username:Gio
-Password: ****
- Git clone https://github.com/thiagoralves/OpenPLC_v3.git
-Basically in order for me to build this oxygen supply line I have to build it from scratch using open source programmable logic controls(Ladder logic) . The git repository is the one we need as it has everything we need as a blank foundation(think of an industrial controller but on a vm), an editor to write our own logic and a runtime to run the logic. 
+**Building a Hospital Oxygen Supply PLC from Scratch (Days 1 and 2)**
 
-(Programmable Logic Controllers: a ruggedized industrial computer designed for automated electro-mechanical processes such as assembly lines, traffic lights or elevators. They function as the brain of automated systems. In this case I will build a plc that controls an oxygen line supply at a hospital)
+I'm building a simulated controller for a hospital oxygen supply line using OpenPLC, an open source programmable logic controller. Everything runs in a VM, so this is a lab environment and not a real medical system.
 
-DAY 2: 
-./install.sh linux 
-We encountered a problem 
+**What's a PLC?**
+A Programmable Logic Controller is a rugged industrial computer that automates electro-mechanical processes like assembly lines, traffic lights and elevators. It's the brain of an automated system. In this project the PLC will control a hospital's oxygen supply line.
+
+**Day 1: Setup**
+
+I set up an Ubuntu Server VM and cloned the OpenPLC v3 repo:
+
+```
+git clone https://github.com/thiagoralves/OpenPLC_v3.git
+```
+
+OpenPLC gives me a blank foundation to build on. Think of it as an industrial controller running on a VM. It comes with an editor for writing my own ladder logic and a runtime that executes it.
+
+**Day 2: Install and the first problem**
+
+```
+cd OpenPLC_v3
+./install.sh linux
+```
+
+The install failed right away:
+
+```
 CMake Error at CMakeLists.txt:1 (cmake_minimum_required):
   Compatibility with CMake < 3.5 has been removed from CMake.
+```
 
-This new version of ubuntu has an updated CMAKE that clashes with the file since in the file the CMAKE has instructions to have at least CMAKE 3.5. It was instructed so that ancient CMAKE would not be able to read it but over time the CMAKE 3.5 itself became unreadable as it had a different way of writing,so we have to update the file syntax so it can be processed
+(CMake is a build system generator. It takes a project's source files, works out the order they need to compile in, and generates the build instructions.)
 
-(CMAKE is basically a build system generator: a tool that helps compile source code such as the one installed. It assembles all the code files into the order that it intended to compile by and builds the instructions for it)
+Here's the problem. Some of the libraries bundled with OpenPLC declare an old minimum CMake version. That line was originally there to stop very old versions of CMake from trying to build the project. Newer CMake dropped support for anything below 3.5, so now it refuses any file that asks for an older version. The fix is to update that line so the newer CMake will accept it.
 
-Find ~/OpenPlC_v3 -name “CMakeLists.txt” | xargs grep -1 “cmake_minimum_requirement” 2>/dev/null
+To find every file that sets a minimum version:
 
-Problem was found in two files 
- /home/gio/OpenPlC_v3/utils/dnp3_src/CMakeLists.txt 
-/home/gio/OpenPlc_v3/utils/glue_generator_src/CMakeLists.txt 
+```
+find ~/OpenPLC_v3 -name "CMakeLists.txt" | xargs grep -n "cmake_minimum_required" 2>/dev/null
+```
 
-cat /home/gio/OpenPlc_v3/utils/dnp3_src/CMakeLists.txt | head -5
-“cmake_minimum_required (VERSION 2.8)
+Two files were the problem:
+
+```
+~/OpenPLC_v3/utils/dnp3_src/CMakeLists.txt
+~/OpenPLC_v3/utils/glue_generator_src/CMakeLists.txt
+```
+
+Checking the first one:
+
+```
+head -5 ~/OpenPLC_v3/utils/dnp3_src/CMakeLists.txt
+```
+```
+cmake_minimum_required (VERSION 2.8)
 
 project (opendnp3)
 set(OPENDNP3_MAJOR_VERSION 2)
-set(OPENDNP3_MINOR_VERSION 2)” 
-As seen here the version was 2.8 which is below 3.5 
+set(OPENDNP3_MINOR_VERSION 2)
+```
 
+It asks for version 2.8, well below 3.5. The second file asked for 3.0.0. I bumped both to 3.5:
 
- The fix below 
+```
+sed -i 's/cmake_minimum_required (VERSION 2.8)/cmake_minimum_required(VERSION 3.5)/' ~/OpenPLC_v3/utils/dnp3_src/CMakeLists.txt
 
-sed -i 's/cmake_minimum_required (VERSION 2.8)/cmake_minimum_required(VERSION 3.5)/' /home/gio/OpenPlc_v3/utils/dnp3_src/CMakeLists.txt
+sed -i 's/cmake_minimum_required(VERSION 3.0.0)/cmake_minimum_required(VERSION 3.5)/' ~/OpenPLC_v3/utils/glue_generator_src/CMakeLists.txt
+```
 
+I ran `head -5` on each file to confirm the change, then reran the installer:
 
-Fix below for second file 
-sed -i 's/cmake_minimum_required(VERSION 3.0.0)/cmake_minimum_required(VERSION 3.5)/' /home/gio/OpenPlc_v3/utils/glue_generator_src/CMakeLists.txt
+```
+./install.sh linux
+```
 
-To check for both head -5 and u see if it updated 
-
-
-
-Finally ./install.sh Linux 
-Downloaded 
-
-
+The install completed, and the web dashboard is now up at `http://<VM-IP>:8080`. Next up: writing the ladder logic for the oxygen line.
